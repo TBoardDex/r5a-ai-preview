@@ -1,0 +1,193 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R5A · 实时监看</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1119;color:#e7eef7;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;--mint:#56e1bf;--line:#293542}header,main{max-width:1880px;margin:auto;padding:0 3vw}header,.row,nav,.bar{display:flex;gap:12px;align-items:center}header{height:78px;border-bottom:1px solid var(--line)}b{font-weight:600}.logo{font-size:21px;font-weight:750;letter-spacing:1px}.logo i{color:var(--mint);font-style:normal}small,.dim{color:#9bacc0;font-size:13px}.push{margin-left:auto}button,input{font:inherit;border:1px solid #354455;border-radius:8px;background:#182330;color:inherit;padding:9px 15px}button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--mint);color:var(--mint)}button:disabled{opacity:.45;cursor:default}.primary,.primary:hover{background:var(--mint);color:#072f27;font-weight:bold;border-color:transparent}#metrics{display:flex;gap:2.6vw;background:none;border:0;align-items:center;color:#adc1d4}#metrics strong{color:#fff;margin-left:7px;font:600 16px monospace}#metrics span{position:relative;padding:8px 0}#metrics span:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(to right,var(--mint) var(--v),#293847 var(--v))}h1{font-size:23px;margin:0}nav{margin:25px 0 18px}#board{display:grid;grid-template-columns:minmax(0,1fr) 282px;gap:16px}#videos{display:flex;gap:12px;min-width:0}article,aside,dialog,#details,.empty{background:#121c28;border:1px solid var(--line);border-radius:14px;overflow:hidden}article{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}article.selected{border-color:#419f93}.bar{padding:14px;flex-wrap:wrap}.bar button{padding:5px 10px}.active,.mint{color:var(--mint)}.pic{position:relative;display:grid;place-items:center;background:#06090d;flex:1;min-height:310px}.pic canvas{position:absolute;width:100%;height:100%;object-fit:contain}.pic span{z-index:1;background:#121c28;padding:10px;border-radius:6px}.pic span:empty{display:none}.bottom{font-size:13px;color:#b4c4d6}aside{padding:18px;display:flex;flex-direction:column}#cards{overflow:auto;flex:1;margin-top:16px}.card{border-radius:10px;background:#1b2939;margin-bottom:10px;padding:14px}.card b{font:600 16px monospace}.card p{margin:7px 0 0;color:#dae4ee}.blank{text-align:center;color:#91a5bc;margin:50px 0}.empty{padding:60px;text-align:center;flex:1}#board{height:clamp(480px,calc(100dvh - 240px),950px)}#details{padding:18px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:15px}#details svg{width:100%;height:64px}#details[hidden]{display:none}dialog{color:inherit;padding:24px;width:min(440px,95vw)}dialog::backdrop{background:#03080ecc}input{display:block;width:100%;margin:9px 0}input[type=checkbox]{display:inline;width:auto;margin-right:10px}label{display:block}#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#dadeea;color:#162333;padding:10px 20px;border-radius:10px}#toast:empty{display:none}footer{padding:16px 0}#found{max-height:160px;overflow:auto}
+@media(max-width:1000px){#board{grid-template-columns:1fr;height:auto}#videos{min-height:55vh}header{flex-wrap:wrap;height:auto;padding-block:10px}#metrics{order:3;width:100%;justify-content:space-between;padding:0;gap:4px;font-size:12px}#metrics strong{font-size:13px;margin-left:3px}#cards{max-height:320px}.blank{margin:12px}nav{flex-wrap:wrap}#details{grid-template-columns:1fr 1fr}.bar{gap:6px;padding:8px}.pic{min-height:180px}.bar small{overflow-wrap:anywhere}.bottom button{font-size:12px}h1{font-size:19px}nav button{padding:8px}.empty{padding:35px 8px}}
+.language{font-size:13px;padding:6px 10px}.langLogin{float:right}#clock{min-width:58px}
+@media(min-width:1001px){#board:has(article+article){height:clamp(480px,calc(28.2vw + 46px),624px)}}
+@media(max-width:680px){#videos{flex-direction:column}article{flex:auto}.pic{min-height:49vw}nav{gap:6px}nav button{font-size:12px}#metrics{font-size:11px}}
+</style>
+<header><div class="logo"><i>◩</i> R5A</div><small>视频监看</small><button class="push" id="metrics">读取设备负载</button><small class="push" id="clock"></small><button class="language" type="button">English</button></header>
+<main><div id="details" hidden></div><nav><h1>实时预览</h1><small id="count"></small><button class="push" id="add">＋ 接入摄像头</button><button id="sync" class="primary">同步到 HDMI</button></nav>
+<div id="board"><div id="videos"></div><aside><div class="row"><b>人物属性</b><small class="push" id="which"></small></div><div id="cards"></div><small>属性为模型估计，仅供参考</small></aside></div>
+<footer class="row"><small id="hd"></small><small class="push">R5A · 本地实时预览</small></footer></main>
+<dialog id="login"><form id="signin"><button class="language langLogin" type="button">English</button><h2>连接 R5A</h2><label>设备访问码<input type=password id="pass" autocomplete=current-password required></label><p class="mint" id="warn"></p><button class="primary">进入实时预览</button></form></dialog>
+<dialog id="setup"><form id="form"><div class="row"><h2>接入摄像头</h2><button class="push" type=button id="close">取消</button></div><div class="row">局域网设备<button class="push" type=button id="scan">重新搜索</button></div><div id="found"></div><input id="addr" placeholder="或手动输入 IPv4 地址"><input id="user" placeholder="账号" value="admin" required autocomplete=off><input id="pwd" placeholder="摄像头密码" type=password required autocomplete=off><details><summary>取流设置 · H.264 / RTSP 554</summary><input id="path" value="/Streaming/Channels/101"></details><p id="msg" class="mint"></p><button class="primary">连接并预览</button></form></dialog><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),cid=crypto.randomUUID(),views=new Map(),hist=[[],[],[],[]],palette=['#4dffb3','#ffc242','#40d6ff','#ff80cc','#b897ff']
+let key=sessionStorage.keyR||'',sel='',state={},timer,prev='',scanning=false
+function note(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
+async function post(op,data={},signal){
+ const r=await fetch('/'+op,{method:'POST',headers:{'X-Panel':key},body:JSON.stringify({...data,cid}),signal})
+ if(r.status===401){key='';sessionStorage.removeItem('keyR');if(!$('login').open)$('login').showModal();throw Error(tr('访问码不正确'))}
+ if(!r.ok)throw Error(tr('操作未完成，请检查通道状态或地址'))
+ return op==='watch'?r.body.getReader():r.json()
+}
+const wait=n=>new Promise(r=>setTimeout(r,n))
+async function watch(v){
+ while(!v.abort.signal.aborted){
+ try{
+ const reader=await post('watch',{ip:v.ip},v.abort.signal);let b=new Uint8Array()
+ async function take(n){while(b.length<n){const {done,value}=await reader.read();if(done)throw Error();let t=new Uint8Array(b.length+value.length);t.set(b);t.set(value,b.length);b=t}let a=b.slice(0,n);b=b.subarray(n);return a}
+ while(true){
+ const h=new DataView((await take(8)).buffer),[p,a]=JSON.parse(new TextDecoder().decode(await take(h.getUint32(0)))),jpg=await take(h.getUint32(4))
+ const image=await createImageBitmap(new Blob([jpg],{type:'image/jpeg'})),c=v.canvas,x=c.getContext('2d')
+ if(c.width!==image.width||c.height!==image.height){c.width=image.width;c.height=image.height}
+ x.drawImage(image,0,0);image.close();v.time=Date.now();v.data=[p,a]
+ for(const [id,[l,t,r,d]] of Object.entries(p)){x.strokeStyle=x.fillStyle=palette[id%5];x.lineWidth=3;x.strokeRect(l,t,r-l,d-t);let y=Math.max(0,t-26);x.font='bold 19px monospace';x.fillRect(l,y,22+id.length*12,26);x.fillStyle='#081421';x.fillText('#'+id,l+4,y+20)}
+ v.el.querySelector('.people').textContent=v.ai?personCount(Object.keys(p).length):tr('原始画面')
+ if(v.ip===sel)cards()
+ }
+ }catch(e){if(!v.abort.signal.aborted)await wait(1000)}
+ }
+}
+function cards(){
+ const v=views.get(sel),live=v&&Date.now()-v.time<2200,[p,a]=live&&v.ai?v.data:[{},{}]
+ $('which').textContent=v?'CH 0'+([...views.keys()].indexOf(sel)+1):''
+ let html=Object.keys(p).map(id=>'<div class="card"><b style="color:'+palette[id%5]+'">#'+id+'</b><p>'+(a[id]?attributes(a[id]).join('</p><p>'):tr('识别中…'))+'</p></div>').join('')||'<div class="blank">'+(!v?tr('请先接入摄像头'):!live?tr('等待实时画面'):!v.ai?tr('开启 AI 后显示人物属性'):tr('当前未检测到行人'))+'</div>'
+ if(prev!==html){$('cards').innerHTML=html;prev=html}
+}
+function choose(ip){sel=ip;for(let v of views.values())v.el.classList.toggle('selected',v.ip===ip);cards()}
+async function action(op,d){try{await post(op,d);await refresh()}catch(e){note(e.message)}}
+function create(ip){
+ $('videos').querySelector('.empty')?.remove()
+ let el=document.createElement('article')
+ el.innerHTML='<div class="bar"><b></b><small>'+ip+'</small><button class="push ai"></button></div><div class="pic"><canvas></canvas><span>' + tr('连接中') + '</span></div><div class="bar bottom"><span class="people"></span><button class="push remove">' + tr('移除') + '</button></div>'
+ const v={el,ip,canvas:el.querySelector('canvas'),abort:new AbortController(),time:0}
+ views.set(ip,v);$('videos').append(el)
+ el.onclick=async e=>{
+ if(e.target.closest('.remove')){if(confirm(tr('移除 ')+ip+tr(' 并停止该路预览？')))action('remove',{ip});return}
+ choose(ip)
+ if(state.mine&&state.target!==ip&&v.ok)await action('select',{ip})
+ if(e.target.closest('.ai'))action('ai',{ip,on:!v.ai})
+ }
+ watch(v);return v
+}
+function metrics(s){
+ if(!s.cpu)return
+ const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null
+ const names=['CPU','NPU',tr('硬解'),tr('内存')],data=[s.cpu[0],avg(s.npu),avg(s.vdec),s.ram]
+ $('metrics').innerHTML=names.map((l,i)=>'<span style="--v:'+(data[i]||0)+'%">'+l+'<strong>'+(data[i]===null?'—':data[i]+'%')+'</strong></span>').join('')+($('details').hidden?'⌄':'⌃')
+ $('details').innerHTML=data.map((val,i)=>{let h=hist[i];h.push(val);if(h.length>60)h.shift();return '<div><b>'+names[i]+'</b> <small>'+(i===3?tr('最高温度 ')+s.temp+' °C':tr('各核心 %'))+'</small><svg viewBox="0 0 300 100" preserveAspectRatio="none"><polyline fill="none" stroke="#56e1bf" stroke-width="3" points="'+h.map((n,j)=>j*5+','+(99-n*.97)).join(' ')+'"/></svg><small>'+([s.cpu.slice(1),s.npu,s.vdec,[]][i].join(' · ')||tr('最近 60 次采样'))+'</small></div>'}).join('')
+}
+async function refresh(){
+ let s=await post('state');state=s;metrics(s.stats)
+ for(let [ip,v] of views)if(!s.channels.some(c=>c.ip===ip)){v.abort.abort();v.el.remove();views.delete(ip)}
+ s.channels.forEach((c,i)=>{let v=views.get(c.ip)||create(c.ip);Object.assign(v,c)
+ v.el.querySelector('b').textContent='CH 0'+(i+1)
+ const btn=v.el.querySelector('.ai');btn.textContent=c.ai?tr('关闭 AI'):tr('开启 AI');btn.classList.toggle('active',c.ai);btn.disabled=!c.ok
+ let stale=!c.ok||Date.now()-v.time>2200;v.canvas.style.visibility=stale?'hidden':'visible';v.el.querySelector('.pic span').textContent=stale?tr(c.error)||tr('等待视频…'):''
+ })
+ if(!views.size)$('videos').innerHTML='<div class="empty"><h2>' + tr('连接第一台摄像头') + '</h2><p>' + tr('搜索局域网设备，或输入摄像头 IP 地址') + '</p><button onclick="document.getElementById(\'add\').click()">' + tr('开始接入') + '</button></div>'
+ choose(views.has(sel)?sel:s.channels[0]?.ip||'')
+ $('add').disabled=views.size>=2;$('sync').disabled=!views.get(sel)?.ok
+ $('count').textContent=s.channels.filter(c=>c.ok).length+' / '+views.size+tr(' 在线')
+ $('hd').textContent=s.target?'HDMI · '+s.target+(s.mine?tr(' · 正在跟随本页'):tr(' · 保持当前输出')):tr('HDMI · 尚未同步到本页')
+ $('clock').textContent=new Date().toLocaleTimeString(en?'en-GB':'zh-CN',{hour12:false})
+}
+$('metrics').onclick=()=>$('details').hidden=!$('details').hidden
+$('sync').onclick=()=>action('sync',{ip:sel})
+$('add').onclick=()=>{$('msg').textContent='';$('setup').showModal();$('scan').click()}
+$('close').onclick=()=>$('setup').close()
+$('scan').onclick=async()=>{if(scanning)return;scanning=true;$('found').textContent=tr('正在搜索…');try{let list=(await post('find')).filter(ip=>!views.has(ip));$('found').innerHTML=list.map(ip=>'<label><input type=checkbox value="'+ip+'"> '+ip+'</label>').join('')||tr('没有发现新设备，可手动填写地址')}finally{scanning=false}}
+$('form').onsubmit=async e=>{e.preventDefault()
+ let ips=[...document.querySelectorAll('#found input:checked')].map(x=>x.value);if($('addr').value.trim())ips.push($('addr').value.trim())
+ if(!ips.length||ips.length+views.size>2)return $('msg').textContent=tr('请选择设备，最多接入两路')
+ try{for(let ip of ips)await post('add',{ip,user:$('user').value,password:$('pwd').value,path:$('path').value})
+ $('setup').close();$('form').reset();await refresh()}catch(e){$('msg').textContent=e.message}}
+$('login').oncancel=e=>e.preventDefault()
+$('signin').onsubmit=async e=>{e.preventDefault();key=$('pass').value.trim();try{await refresh();sessionStorage.keyR=key;$('pass').value='';$('login').close()}catch(e){$('warn').textContent=e.message}}
+const dictionary={
+ "视频监看": "Video monitor",
+ "读取设备负载": "Reading load",
+ "实时预览": "Live view",
+ "＋ 接入摄像头": "+ Add camera",
+ "同步到 HDMI": "Sync to HDMI",
+ "人物属性": "Person attributes",
+ "属性为模型估计，仅供参考": "Attributes are model estimates.",
+ "R5A · 本地实时预览": "R5A · Local preview",
+ "连接 R5A": "Connect to R5A",
+ "设备访问码": "Device access code",
+ "进入实时预览": "Open live view",
+ "接入摄像头": "Add camera",
+ "取消": "Cancel",
+ "局域网设备": "LAN devices",
+ "重新搜索": "Rescan",
+ "或手动输入 IPv4 地址": "Or enter an IPv4 address",
+ "账号": "Username",
+ "摄像头密码": "Camera password",
+ "取流设置 · H.264 / RTSP 554": "Stream settings · H.264 / RTSP 554",
+ "连接并预览": "Connect and preview",
+ "访问码不正确": "Incorrect access code",
+ "操作未完成，请检查通道状态或地址": "Check the channel status or address",
+ "原始画面": "Original feed",
+ "识别中…": "Analyzing…",
+ "请先接入摄像头": "Add a camera to get started",
+ "等待实时画面": "Waiting for video",
+ "开启 AI 后显示人物属性": "Enable AI to see attributes",
+ "当前未检测到行人": "No people detected",
+ "移除 ": "Remove ",
+ " 并停止该路预览？": " and stop this feed?",
+ "硬解": "Decoder",
+ "内存": "Memory",
+ "最高温度 ": "Peak temperature ",
+ "各核心 %": "Per core (%)",
+ "最近 60 次采样": "Last 60 samples",
+ "关闭 AI": "Disable AI",
+ "开启 AI": "Enable AI",
+ "等待视频…": "Waiting for video…",
+ " 在线": " online",
+ " · 正在跟随本页": " · Following this page",
+ " · 保持当前输出": " · Holding output",
+ "HDMI · 尚未同步到本页": "HDMI · Not synced to this page",
+ "正在搜索…": "Discovering cameras…",
+ "没有发现新设备，可手动填写地址": "No new cameras found. Enter an address manually.",
+ "请选择设备，最多接入两路": "Select up to two cameras",
+ "连接中断，正在重试": "Disconnected, retrying",
+ "正在连接": "Connecting",
+ "连接失败，请核对账号、地址及 H.264 编码": "Check credentials, address and H.264 settings",
+ "断流，正在重连": "Reconnecting",
+ "连接中": "Connecting",
+ "移除": "Remove",
+ "连接第一台摄像头": "Connect your first camera",
+ "搜索局域网设备，或输入摄像头 IP 地址": "Discover LAN cameras or enter a camera IP address",
+ "开始接入": "Add camera"
+}
+const requested=new URLSearchParams(location.hash.slice(1)).get('lang')
+let en=(['zh','en'].includes(requested)?requested:localStorage.getItem('r5a-lang')||navigator.language.slice(0,2))==='en'
+function tr(s){return en?dictionary[s]??s:s}
+function personCount(n){return en?n+(n===1?' person':' people'):'当前 '+n+' 人'}
+function attributes(rows){
+ if(!en)return rows
+ const colors='红橙黄绿蓝紫粉白灰黑棕',names='red orange yellow green blue purple pink white gray black brown'.split(' ')
+ const [,top,bottom]=rows[0].match(/上装 (.)\s+下装 (.)/)||[]
+ const [style,bag]=rows[1].split(/\s+/)
+ const clothing={'短袖':'Short sleeves','长袖':'Long sleeves','西装':'Suit','连衣裙':'Dress'}
+ const accessories=rows[2].split(/\s+/).map((s,i)=>(s.startsWith('有')?'':'No ')+['glasses','hat','mask'][i])
+ return ['Top: '+names[colors.indexOf(top)]+' · Bottom: '+names[colors.indexOf(bottom)],clothing[style]+' · '+(bag==='有背包'?'Backpack':'No backpack'),accessories.join(' · ')]
+}
+const fixed=[]
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+while(walker.nextNode()){
+ const node=walker.currentNode,zh=node.data.trim()
+ if(Object.hasOwn(dictionary,zh))fixed.push(()=>node.data=tr(zh))
+}
+for(const el of document.querySelectorAll('[placeholder]')){
+ const zh=el.placeholder;fixed.push(()=>el.placeholder=tr(zh))
+}
+function renderLanguage(){
+ document.documentElement.lang=en?'en':'zh-CN'
+ document.title='R5A · '+tr('实时预览')
+ fixed.forEach(fn=>fn())
+ document.querySelectorAll('.language').forEach(btn=>btn.textContent=en?'中文':'English')
+ for(const v of views.values())v.el.querySelector('.remove').textContent=tr('移除')
+ $('warn').textContent='';$('msg').textContent='';prev='';cards()
+}
+for(const btn of document.querySelectorAll('.language'))btn.onclick=()=>{
+ en=!en;const lang=en?'en':'zh';localStorage.setItem('r5a-lang',lang)
+ const url=new URL(location.href);url.hash='lang='+lang;history.replaceState(null,'',url)
+ renderLanguage();if(key)refresh().catch(e=>note(e.message))
+}
+renderLanguage()
+if(!key)$('login').showModal()
+;(async()=>{while(true){if(key)try{await refresh()}catch(e){$('count').textContent=tr('连接中断，正在重试');for(let v of views.values())v.canvas.style.visibility='hidden'}await wait(1000)}})()
+</script></html>

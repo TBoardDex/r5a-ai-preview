@@ -1,0 +1,9 @@
+*.so
+*.pem
+*.rknn
+__pycache__/
+/asset-cache/
+/live/access
+/rknn_api.h
+/tokenizer.json
+*.part
